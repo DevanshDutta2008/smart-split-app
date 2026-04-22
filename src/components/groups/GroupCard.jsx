@@ -21,7 +21,7 @@ const GroupCard = ({ group }) => {
           👥 {group.members?.length || 1} member{(group.members?.length || 1) !== 1 ? 's' : ''}
         </span>
         <span style={{ fontSize: '14px', fontWeight: '600', color: '#10b981' }}>
-          💰 ${group.totalExpenses || 0}
+          💰 ₹{group.totalExpenses || 0}
         </span>
       </div>
     </div>

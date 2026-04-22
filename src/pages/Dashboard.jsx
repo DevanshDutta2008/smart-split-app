@@ -131,7 +131,7 @@ const Dashboard = () => {
           <div className="card" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white' }}>
             <h3 style={{ marginTop: 0, color: 'white' }}>📊 Total Owed to You</h3>
             <p style={{ fontSize: '32px', fontWeight: 'bold', margin: '16px 0', color: 'white' }}>
-              ${allBalances.totalOwedToYou.toFixed(2)}
+              ₹{allBalances.totalOwedToYou.toFixed(2)}
             </p>
             <p style={{ margin: 0, color: 'rgba(255,255,255,0.9)', fontSize: '14px' }}>
               Across all your groups
@@ -141,7 +141,7 @@ const Dashboard = () => {
           <div className="card" style={{ background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: 'white' }}>
             <h3 style={{ marginTop: 0, color: 'white' }}>💰 You Owe Total</h3>
             <p style={{ fontSize: '32px', fontWeight: 'bold', margin: '16px 0', color: 'white' }}>
-              ${allBalances.totalYouOwe.toFixed(2)}
+              ₹{allBalances.totalYouOwe.toFixed(2)}
             </p>
             <p style={{ margin: 0, color: 'rgba(255,255,255,0.9)', fontSize: '14px' }}>
               Across all your groups
@@ -181,7 +181,7 @@ const Dashboard = () => {
                   fontWeight: 'bold',
                   color: details.type === 'owed_to_you' ? '#10b981' : '#ef4444'
                 }}>
-                  {details.type === 'owed_to_you' ? 'Owes you' : 'You owe'} ${details.amount.toFixed(2)}
+                  {details.type === 'owed_to_you' ? 'Owes you' : 'You owe'} ₹{details.amount.toFixed(2)}
                 </span>
               </div>
             ))}

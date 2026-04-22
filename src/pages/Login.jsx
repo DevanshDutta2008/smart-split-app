@@ -7,7 +7,7 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, googleSignIn } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -20,6 +20,19 @@ const Login = () => {
       navigate('/dashboard');
     } catch (error) {
       setError('Failed to login: ' + error.message);
+    }
+    setLoading(false);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setLoading(true);
+    
+    try {
+      await googleSignIn();
+      navigate('/dashboard');
+    } catch (error) {
+      setError('Failed to sign in with Google: ' + error.message);
     }
     setLoading(false);
   };
@@ -62,11 +75,30 @@ const Login = () => {
             type="submit" 
             className="btn btn-primary" 
             disabled={loading}
-            style={{ width: '100%' }}
+            style={{ width: '100%', marginBottom: '12px' }}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
+        
+        <button 
+          onClick={handleGoogleSignIn}
+          className="btn"
+          disabled={loading}
+          style={{ 
+            width: '100%', 
+            background: '#fff', 
+            color: '#333', 
+            border: '1px solid #ddd',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '10px'
+          }}
+        >
+          <img src="https://www.google.com/favicon.ico" alt="Google" style={{ width: '20px' }} />
+          Sign in with Google
+        </button>
         
         <p className="text-center mt-4" style={{ color: '#666' }}>
           Don't have an account? <Link to="/signup">Sign Up</Link>

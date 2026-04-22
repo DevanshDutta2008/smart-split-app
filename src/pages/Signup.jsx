@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { doc, setDoc } from 'firebase/firestore';
 
 const Signup = () => {
   const [username, setUsername] = useState('');
@@ -11,7 +9,7 @@ const Signup = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signup } = useAuth();
+  const { signup, googleSignIn } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -33,20 +31,23 @@ const Signup = () => {
     setLoading(true);
     
     try {
-      // Create the user in Firebase Auth
-      const userCredential = await signup(email, password);
-      const user = userCredential.user;
-      
-      // Store username in Firestore
-      await setDoc(doc(db, 'users', user.uid), {
-        username: username,
-        email: email,
-        createdAt: new Date().toISOString()
-      });
-      
+      await signup(email, password, username);
       navigate('/dashboard');
     } catch (error) {
       setError('Failed to create account: ' + error.message);
+    }
+    setLoading(false);
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setLoading(true);
+    
+    try {
+      await googleSignIn();
+      navigate('/dashboard');
+    } catch (error) {
+      setError('Failed to sign in with Google: ' + error.message);
     }
     setLoading(false);
   };
@@ -112,11 +113,30 @@ const Signup = () => {
             type="submit" 
             className="btn btn-primary" 
             disabled={loading}
-            style={{ width: '100%' }}
+            style={{ width: '100%', marginBottom: '12px' }}
           >
             {loading ? 'Creating account...' : 'Sign Up'}
           </button>
         </form>
+        
+        <button 
+          onClick={handleGoogleSignIn}
+          className="btn"
+          disabled={loading}
+          style={{ 
+            width: '100%', 
+            background: '#fff', 
+            color: '#333', 
+            border: '1px solid #ddd',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '10px'
+          }}
+        >
+          <img src="https://www.google.com/favicon.ico" alt="Google" style={{ width: '20px' }} />
+          Sign up with Google
+        </button>
         
         <p className="text-center mt-4" style={{ color: '#666' }}>
           Already have an account? <Link to="/login">Login</Link>

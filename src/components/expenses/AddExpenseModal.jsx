@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { db } from '../../firebase';
-import { collection, addDoc, doc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, serverTimestamp, increment, getDoc } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 
 const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => {
@@ -8,15 +8,39 @@ const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => 
   const [amount, setAmount] = useState('');
   const [splitMethod, setSplitMethod] = useState('equally');
   const [selectedMembers, setSelectedMembers] = useState([]);
+  const [paidForSomeone, setPaidForSomeone] = useState(false);
+  const [paidForPerson, setPaidForPerson] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { currentUser, userData } = useAuth();
+  const [memberNames, setMemberNames] = useState({});
 
-  // Get member names (in a real app, you'd fetch these from Firestore)
+  // Get member names
   const getMemberName = (memberId) => {
     if (memberId === currentUser.uid) return userData?.username || 'You';
-    return `Member ${memberId.slice(0, 6)}`;
+    return memberNames[memberId] || `Member ${memberId.slice(0, 6)}`;
   };
+
+  // Fetch member names
+  useEffect(() => {
+    const fetchNames = async () => {
+      const names = {};
+      for (const memberId of groupMembers) {
+        if (memberId === currentUser.uid) {
+          names[memberId] = userData?.username || 'You';
+        } else {
+          const userDoc = await getDoc(doc(db, 'users', memberId));
+          if (userDoc.exists()) {
+            names[memberId] = userDoc.data().username || 'Member';
+          } else {
+            names[memberId] = `User ${memberId.slice(0, 6)}`;
+          }
+        }
+      }
+      setMemberNames(names);
+    };
+    fetchNames();
+  }, [groupMembers, currentUser.uid, userData]);
 
   const handleMemberToggle = (memberId) => {
     if (selectedMembers.includes(memberId)) {
@@ -25,6 +49,9 @@ const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => 
       setSelectedMembers([...selectedMembers, memberId]);
     }
   };
+
+  // Filter out current user from member list for "paid for" dropdown
+  const otherMembers = groupMembers.filter(m => m !== currentUser.uid);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,7 +66,15 @@ const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => 
       return;
     }
     
-    const splitBetween = selectedMembers.length > 0 ? selectedMembers : groupMembers;
+    let splitBetween = [];
+    
+    if (paidForSomeone && paidForPerson) {
+      // If paying for a specific person, only that person owes
+      splitBetween = [paidForPerson];
+    } else {
+      // Normal split
+      splitBetween = selectedMembers.length > 0 ? selectedMembers : groupMembers;
+    }
     
     if (splitBetween.length === 0) {
       setError('Select at least one person to split with');
@@ -56,7 +91,9 @@ const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => 
         paidBy: currentUser.uid,
         groupId: groupId,
         splitBetween: splitBetween,
-        splitMethod: splitMethod,
+        splitMethod: paidForSomeone ? 'single' : splitMethod,
+        paidForSomeone: paidForSomeone,
+        paidForPerson: paidForSomeone ? paidForPerson : null,
         createdAt: serverTimestamp(),
         date: new Date().toISOString()
       };
@@ -128,36 +165,88 @@ const AddExpenseModal = ({ groupId, groupMembers, onClose, onExpenseAdded }) => 
             />
           </div>
           
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Split Method</label>
-            <select
-              value={splitMethod}
-              onChange={(e) => setSplitMethod(e.target.value)}
-              style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '8px' }}
-            >
-              <option value="equally">Split Equally</option>
-              <option value="custom">Custom Split (Coming Soon)</option>
-            </select>
+          {/* "Paid for someone" checkbox */}
+          <div style={{ marginBottom: '16px', padding: '12px', background: '#f3f4f6', borderRadius: '8px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={paidForSomeone}
+                onChange={(e) => {
+                  setPaidForSomeone(e.target.checked);
+                  if (e.target.checked) {
+                    setSplitMethod('single');
+                  }
+                }}
+                style={{ marginRight: '8px' }}
+              />
+              <span>This payment was for a specific person (they owe me the full amount)</span>
+            </label>
+            <p style={{ margin: '4px 0 0 24px', fontSize: '12px', color: '#666' }}>
+              Example: You paid ₹1000 for your friend's dinner
+            </p>
           </div>
           
-          <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-              Split Between (Leave empty for everyone)
-            </label>
-            <div style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '10px' }}>
-              {groupMembers.map(memberId => (
-                <label key={memberId} style={{ display: 'block', marginBottom: '8px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={selectedMembers.includes(memberId)}
-                    onChange={() => handleMemberToggle(memberId)}
-                    style={{ marginRight: '8px' }}
-                  />
-                  {getMemberName(memberId)}
-                </label>
-              ))}
+          {/* Show dropdown if "paid for someone" is checked */}
+          {paidForSomeone && (
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Who is this payment for?</label>
+              <select
+                value={paidForPerson}
+                onChange={(e) => setPaidForPerson(e.target.value)}
+                required
+                style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '8px' }}
+              >
+                <option value="">Select person</option>
+                {otherMembers.map(memberId => (
+                  <option key={memberId} value={memberId}>
+                    {getMemberName(memberId)}
+                  </option>
+                ))}
+              </select>
+              <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
+                💡 This person will owe you the full amount
+              </p>
             </div>
-          </div>
+          )}
+          
+          {/* Normal split options (only show if not paying for someone) */}
+          {!paidForSomeone && (
+            <>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>Split Method</label>
+                <select
+                  value={splitMethod}
+                  onChange={(e) => setSplitMethod(e.target.value)}
+                  style={{ width: '100%', padding: '10px', border: '1px solid #ddd', borderRadius: '8px' }}
+                >
+                  <option value="equally">Split Equally</option>
+                  <option value="custom">Custom Split (Coming Soon)</option>
+                </select>
+              </div>
+              
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
+                  Split Between (Leave empty for everyone)
+                </label>
+                <div style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '10px', maxHeight: '200px', overflowY: 'auto' }}>
+                  {groupMembers.map(memberId => (
+                    <label key={memberId} style={{ display: 'flex', alignItems: 'center', marginBottom: '8px', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedMembers.includes(memberId)}
+                        onChange={() => handleMemberToggle(memberId)}
+                        style={{ marginRight: '8px' }}
+                      />
+                      <span>{getMemberName(memberId)}</span>
+                    </label>
+                  ))}
+                </div>
+                <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
+                  💡 Tip: Uncheck people who weren't part of this expense
+                </p>
+              </div>
+            </>
+          )}
           
           <button 
             type="submit" 
